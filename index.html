@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Horizon — Real-time observability for distributed systems</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-void:#05070C;
+    --bg-navy:#0A0E17;
+    --bg-panel:#0F1420;
+    --bg-panel-2:#121826;
+    --line:rgba(111,227,255,0.10);
+    --line-strong:rgba(111,227,255,0.24);
+    --text-primary:#EDF2F7;
+    --text-muted:#8291A6;
+    --text-dim:#54627A;
+    --accent-cyan:#6FE3FF;
+    --accent-cyan-dim:#2E7B8F;
+    --accent-ember:#FF7A45;
+    --font-display:'Space Grotesk', sans-serif;
+    --font-body:'Inter', sans-serif;
+    --font-mono:'IBM Plex Mono', monospace;
+    --ease:cubic-bezier(.16,.8,.24,1);
+  }
+
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:var(--bg-void);
+    color:var(--text-primary);
+    font-family:var(--font-body);
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+  a{color:inherit;text-decoration:none;}
+  ul{list-style:none;}
+  img,svg{display:block;}
+  button{font:inherit;color:inherit;background:none;border:none;cursor:pointer;}
+
+  ::selection{background:var(--accent-cyan);color:var(--bg-void);}
+
+  .wrap{max-width:1180px;margin:0 auto;padding:0 32px;}
+
+  /* ---------- focus & motion ---------- */
+  a:focus-visible, button:focus-visible{
+    outline:2px solid var(--accent-cyan);
+    outline-offset:3px;
+    border-radius:4px;
+  }
+  body.reduced *{animation-duration:0.001ms !important; transition-duration:0.001ms !important;}
+
+  /* ---------- reveal utility ---------- */
+  .reveal{opacity:0; transform:translateY(24px); transition:opacity .8s var(--ease), transform .8s var(--ease);}
+  .reveal.is-visible{opacity:1; transform:translateY(0);}
+  .reveal-delay-1{transition-delay:.08s;}
+  .reveal-delay-2{transition-delay:.16s;}
+  .reveal-delay-3{transition-delay:.24s;}
+
+  /* ================= NAV ================= */
+  nav{
+    position:fixed; top:0; left:0; right:0; z-index:100;
+    padding:22px 0;
+    transition:padding .4s var(--ease), background .4s var(--ease), border-color .4s var(--ease);
+    border-bottom:1px solid transparent;
+  }
+  nav.scrolled{
+    padding:14px 0;
+    background:rgba(5,7,12,0.72);
+    backdrop-filter:blur(14px);
+    -webkit-backdrop-filter:blur(14px);
+    border-bottom:1px solid var(--line);
+  }
+  .nav-inner{display:flex;align-items:center;justify-content:space-between;}
+  .logo{
+    display:flex;align-items:center;gap:9px;
+    font-family:var(--font-display);
+    font-weight:700;
+    font-size:19px;
+    letter-spacing:-0.01em;
+  }
+  .logo-dot{
+    width:7px;height:7px;border-radius:50%;
+    background:var(--accent-cyan);
+    box-shadow:0 0 10px 2px rgba(111,227,255,0.7);
+    animation:pulse-dot 2.4s ease-in-out infinite;
+  }
+  @keyframes pulse-dot{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.5;transform:scale(.75);}}
+  .nav-links{display:flex;align-items:center;gap:36px;}
+  .nav-links a{
+    font-size:14.5px; color:var(--text-muted);
+    position:relative; padding:4px 0;
+    transition:color .25s var(--ease);
+  }
+  .nav-links a::after{
+    content:'';position:absolute;left:0;bottom:0;width:0;height:1px;
+    background:var(--accent-cyan);
+    transition:width .3s var(--ease);
+  }
+  .nav-links a:hover{color:var(--text-primary);}
+  .nav-links a:hover::after{width:100%;}
+  .nav-right{display:flex;align-items:center;gap:22px;}
+  .nav-login{font-size:14.5px;color:var(--text-muted);transition:color .25s var(--ease);}
+  .nav-login:hover{color:var(--text-primary);}
+  .nav-toggle{display:none;}
+
+  .btn{
+    display:inline-flex;align-items:center;gap:8px;
+    font-family:var(--font-body); font-weight:600; font-size:14.5px;
+    padding:11px 22px; border-radius:7px;
+    transition:transform .25s var(--ease), box-shadow .25s var(--ease), background .25s var(--ease);
+  }
+  .btn-primary{
+    background:var(--accent-ember); color:#150A05;
+  }
+  .btn-primary:hover{
+    transform:translateY(-2px);
+    box-shadow:0 8px 24px -6px rgba(255,122,69,0.55);
+  }
+  .btn-ghost{
+    border:1px solid var(--line-strong);
+    color:var(--text-primary);
+    background:rgba(255,255,255,0.02);
+  }
+  .btn-ghost:hover{
+    border-color:var(--accent-cyan);
+    background:rgba(111,227,255,0.06);
+    transform:translateY(-2px);
+  }
+  .btn-sm{padding:9px 18px;font-size:13.5px;}
+
+  /* ================= HERO ================= */
+  .hero{
+    position:relative;
+    height:230vh;
+  }
+  .hero-sticky{
+    position:sticky; top:0;
+    height:100vh;
+    overflow:hidden;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  #hero-canvas{
+    position:absolute; inset:0; width:100%; height:100%;
+    background:radial-gradient(ellipse at 50% 30%, #0B111E 0%, #05070C 70%);
+  }
+  .hero-vignette{
+    position:absolute; inset:0;
+    background:linear-gradient(to bottom, rgba(5,7,12,0.55) 0%, rgba(5,7,12,0) 24%, rgba(5,7,12,0) 70%, rgba(5,7,12,0.9) 100%);
+    pointer-events:none;
+  }
+  .hero-content{
+    position:relative; z-index:2;
+    text-align:center;
+    max-width:760px;
+    padding:0 24px;
+    transition:opacity .25s linear, transform .25s linear;
+  }
+  .eyebrow{
+    display:inline-flex; align-items:center; gap:9px;
+    font-family:var(--font-mono); font-size:12.5px; letter-spacing:0.12em;
+    color:var(--accent-cyan); text-transform:uppercase;
+    margin-bottom:22px;
+  }
+  .eyebrow .logo-dot{width:6px;height:6px;}
+  .hero h1{
+    font-family:var(--font-display); font-weight:700;
+    font-size:clamp(38px, 5.4vw, 68px);
+    line-height:1.06; letter-spacing:-0.02em;
+    margin-bottom:22px;
+  }
+  .hero h1 em{
+    font-style:normal;
+    background:linear-gradient(100deg, var(--accent-cyan), #B9F3FF);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  .hero p{
+    font-size:17.5px; color:var(--text-muted);
+    max-width:520px; margin:0 auto 36px;
+  }
+  .hero-ctas{display:flex; gap:16px; justify-content:center; flex-wrap:wrap;}
+  .play-icon{
+    width:16px;height:16px; border-radius:50%;
+    border:1px solid currentColor;
+    display:inline-flex;align-items:center;justify-content:center;
+  }
+
+  .scroll-cue{
+    position:absolute; bottom:36px; left:50%; transform:translateX(-50%);
+    z-index:2; display:flex; flex-direction:column; align-items:center; gap:8px;
+    font-family:var(--font-mono); font-size:11px; letter-spacing:0.1em;
+    color:var(--text-dim); text-transform:uppercase;
+    transition:opacity .3s var(--ease);
+  }
+  .scroll-cue svg{animation:bob 1.8s ease-in-out infinite;}
+  @keyframes bob{0%,100%{transform:translateY(0);}50%{transform:translateY(6px);}}
+
+  /* ================= PROOF STRIP ================= */
+  .proof{
+    padding:64px 0;
+    border-top:1px solid var(--line);
+    border-bottom:1px solid var(--line);
+    background:var(--bg-navy);
+    position:relative; z-index:3;
+  }
+  .proof-label{
+    text-align:center; font-family:var(--font-mono); font-size:12px;
+    letter-spacing:0.1em; color:var(--text-dim); text-transform:uppercase;
+    margin-bottom:32px;
+  }
+  .proof-logos{
+    display:flex; justify-content:space-between; align-items:center;
+    flex-wrap:wrap; gap:28px;
+  }
+  .proof-logos span{
+    font-family:var(--font-display); font-weight:600; font-size:20px;
+    letter-spacing:0.02em; color:var(--text-dim);
+    transition:color .3s var(--ease);
+  }
+  .proof-logos span:hover{color:var(--text-muted);}
+
+  /* ================= SECTION HEADERS ================= */
+  .section{padding:140px 0; position:relative; z-index:3; background:var(--bg-void);}
+  .section-head{max-width:600px; margin-bottom:72px;}
+  .section-head.center{margin-left:auto;margin-right:auto;text-align:center;}
+  .section-eyebrow{
+    font-family:var(--font-mono); font-size:12.5px; letter-spacing:0.12em;
+    color:var(--accent-ember); text-transform:uppercase; margin-bottom:16px;
+    display:block;
+  }
+  .section-head h2{
+    font-family:var(--font-display); font-weight:700;
+    font-size:clamp(30px,3.6vw,44px); letter-spacing:-0.015em; line-height:1.15;
+    margin-bottom:18px;
+  }
+  .section-head p{color:var(--text-muted); font-size:16.5px; max-width:480px;}
+  .section-head.center p{margin:0 auto;}
+
+  /* ================= FEATURES ================= */
+  .features-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:1px; background:var(--line);border:1px solid var(--line);}
+  .feature-card{
+    background:var(--bg-panel);
+    padding:44px 34px;
+    transition:background .35s var(--ease);
+  }
+  .feature-card:hover{background:var(--bg-panel-2);}
+  .feature-icon{
+    width:52px;height:52px; margin-bottom:28px;
+  }
+  .feature-card h3{
+    font-family:var(--font-display); font-weight:600; font-size:20px;
+    margin-bottom:12px; letter-spacing:-0.01em;
+  }
+  .feature-card p{color:var(--text-muted); font-size:15px; line-height:1.6;}
+
+  /* ================= TIMELINE ================= */
+  .timeline{position:relative; max-width:760px; margin:0 auto;}
+  .timeline::before{
+    content:''; position:absolute; left:27px; top:8px; bottom:8px; width:1px;
+    background:linear-gradient(to bottom, var(--line-strong), var(--line) 90%);
+  }
+  .timeline-item{
+    position:relative; display:flex; gap:32px;
+    padding-bottom:64px;
+  }
+  .timeline-item:last-child{padding-bottom:0;}
+  .timeline-num{
+    flex-shrink:0; width:56px; height:56px; border-radius:50%;
+    border:1px solid var(--line-strong);
+    background:var(--bg-navy);
+    display:flex;align-items:center;justify-content:center;
+    font-family:var(--font-mono); font-size:14px; color:var(--accent-cyan);
+    position:relative; z-index:1;
+  }
+  .timeline-body h3{
+    font-family:var(--font-display); font-weight:600; font-size:21px;
+    margin-bottom:10px; padding-top:12px;
+  }
+  .timeline-body p{color:var(--text-muted); font-size:15.5px; max-width:480px;}
+
+  /* ================= DASHBOARD MOCK ================= */
+  .dash-shell{
+    border:1px solid var(--line-strong);
+    border-radius:14px;
+    background:linear-gradient(180deg, var(--bg-panel) 0%, var(--bg-navy) 100%);
+    overflow:hidden;
+    box-shadow:0 40px 80px -30px rgba(0,0,0,0.6);
+  }
+  .dash-bar{
+    display:flex; align-items:center; gap:8px;
+    padding:14px 20px; border-bottom:1px solid var(--line);
+  }
+  .dash-dot{width:9px;height:9px;border-radius:50%;background:var(--text-dim);}
+  .dash-bar-title{
+    margin-left:12px; font-family:var(--font-mono); font-size:12.5px; color:var(--text-dim);
+  }
+  .dash-body{display:grid; grid-template-columns:220px 1fr; min-height:380px;}
+  .dash-side{border-right:1px solid var(--line); padding:20px 0;}
+  .dash-side-item{
+    display:flex; align-items:center; gap:10px;
+    padding:11px 20px; font-size:13.5px; color:var(--text-muted);
+    font-family:var(--font-mono);
+  }
+  .dash-side-item.active{color:var(--text-primary); background:rgba(111,227,255,0.05); border-right:2px solid var(--accent-cyan);}
+  .status-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+  .status-ok{background:#4ADE80; box-shadow:0 0 8px rgba(74,222,128,0.6);}
+  .status-warn{background:var(--accent-ember); box-shadow:0 0 8px rgba(255,122,69,0.6);}
+
+  .dash-main{padding:28px 28px 8px;}
+  .dash-metrics{display:grid; grid-template-columns:repeat(3,1fr); gap:1px; background:var(--line); border:1px solid var(--line); border-radius:8px; overflow:hidden; margin-bottom:24px;}
+  .metric-card{background:var(--bg-panel); padding:18px 20px;}
+  .metric-label{font-family:var(--font-mono); font-size:11.5px; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:8px;}
+  .metric-value{font-family:var(--font-display); font-weight:600; font-size:26px;}
+  .metric-value.ok{color:var(--accent-cyan);}
+
+  .chart-wrap{border:1px solid var(--line); border-radius:8px; padding:20px; background:var(--bg-panel);}
+  .chart-label{font-family:var(--font-mono); font-size:12px; color:var(--text-dim); margin-bottom:14px;}
+  svg.line-chart path.fill{opacity:.12;}
+
+  /* ================= TESTIMONIAL ================= */
+  .testimonial{padding:120px 0; background:var(--bg-navy); border-top:1px solid var(--line); border-bottom:1px solid var(--line);}
+  .testimonial blockquote{
+    max-width:720px; margin:0 auto; text-align:center;
+    font-family:var(--font-display); font-weight:500;
+    font-size:clamp(22px,2.6vw,30px); line-height:1.4; letter-spacing:-0.01em;
+  }
+  .testimonial cite{
+    display:block; margin-top:28px; font-style:normal;
+    font-family:var(--font-mono); font-size:13.5px; color:var(--text-dim);
+  }
+
+  /* ================= CTA BANNER ================= */
+  .cta-banner{
+    padding:120px 0; text-align:center; position:relative; overflow:hidden;
+  }
+  .cta-banner::before{
+    content:''; position:absolute; left:50%; top:50%; width:900px; height:900px;
+    background:radial-gradient(circle, rgba(111,227,255,0.08) 0%, transparent 70%);
+    transform:translate(-50%,-50%);
+    pointer-events:none;
+  }
+  .cta-banner h2{
+    font-family:var(--font-display); font-weight:700;
+    font-size:clamp(30px,4vw,48px); letter-spacing:-0.02em; margin-bottom:16px;
+    position:relative;
+  }
+  .cta-banner p{color:var(--text-muted); margin-bottom:36px; position:relative;}
+  .cta-banner .hero-ctas{position:relative;}
+
+  /* ================= FOOTER ================= */
+  footer{background:var(--bg-navy); padding:80px 0 0; position:relative; z-index:3;}
+  .footer-top{
+    display:grid; grid-template-columns:1.4fr repeat(4,1fr);
+    gap:40px; padding-bottom:64px; border-bottom:1px solid var(--line);
+  }
+  .footer-brand p{color:var(--text-dim); font-size:14px; max-width:260px; margin-top:16px;}
+  .footer-col h4{
+    font-family:var(--font-mono); font-size:12px; letter-spacing:0.08em;
+    text-transform:uppercase; color:var(--text-dim); margin-bottom:18px;
+  }
+  .footer-col a{
+    display:block; font-size:14px; color:var(--text-muted);
+    margin-bottom:12px; transition:color .25s var(--ease);
+    width:fit-content;
+  }
+  .footer-col a:hover{color:var(--accent-cyan);}
+  .footer-bottom{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:26px 0; font-family:var(--font-mono); font-size:12.5px; color:var(--text-dim);
+  }
+  .horizon-line{
+    height:1px; width:100%;
+    background:linear-gradient(90deg, transparent, var(--accent-cyan), transparent);
+    opacity:0.5;
+  }
+
+  /* ================= RESPONSIVE ================= */
+  @media (max-width:860px){
+    .nav-links{display:none;}
+    .nav-toggle{display:block; font-size:22px;}
+    .features-grid{grid-template-columns:1fr;}
+    .dash-body{grid-template-columns:1fr;}
+    .dash-side{display:none;}
+    .footer-top{grid-template-columns:1fr 1fr; row-gap:36px;}
+    .proof-logos{justify-content:center;}
+    .section{padding:96px 0;}
+  }
+  @media (max-width:520px){
+    .footer-top{grid-template-columns:1fr;}
+    .wrap{padding:0 20px;}
+    .hero p{font-size:16px;}
+  }
+</style>
+</head>
+<body>
+
+<nav id="nav">
+  <div class="wrap nav-inner">
+    <a href="#" class="logo"><span class="logo-dot"></span>Horizon</a>
+    <ul class="nav-links">
+      <li><a href="#platform">Platform</a></li>
+      <li><a href="#how-it-works">How it works</a></li>
+      <li><a href="#proof">Customers</a></li>
+      <li><a href="#pricing">Pricing</a></li>
+    </ul>
+    <div class="nav-right">
+      <a href="#" class="nav-login">Log in</a>
+      <a href="#" class="btn btn-primary btn-sm">Start free trial</a>
+    </div>
+  </div>
+</nav>
+
+<section class="hero">
+  <div class="hero-sticky">
+    <canvas id="hero-canvas"></canvas>
+    <div class="hero-vignette"></div>
+    <div class="hero-content" id="hero-content">
+      <span class="eyebrow"><span class="logo-dot"></span>Real-time observability</span>
+      <h1>See the failure<br>before it becomes <em>the incident.</em></h1>
+      <p>Horizon correlates metrics, logs, and traces across every service in real time — so your team acts on signal, not noise.</p>
+      <div class="hero-ctas">
+        <a href="#" class="btn btn-primary">Start free trial</a>
+        <a href="#" class="btn btn-ghost"><span class="play-icon">▸</span>Watch a 2-minute demo</a>
+      </div>
+    </div>
+    <div class="scroll-cue" id="scroll-cue">
+      <span>Scroll</span>
+      <svg width="14" height="8" viewBox="0 0 14 8" fill="none"><path d="M1 1L7 7L13 1" stroke="currentColor" stroke-width="1.4"/></svg>
+    </div>
+  </div>
+</section>
+
+<section class="proof" id="proof">
+  <div class="wrap">
+    <div class="proof-label">Running production infrastructure at</div>
+    <div class="proof-logos">
+      <span>NIMBUS</span><span>VECTRA</span><span>OUTPOST</span><span>LEDGER&nbsp;CO</span><span>FATHOM</span><span>QUAI</span>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="platform">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <span class="section-eyebrow">The platform</span>
+      <h2>Three systems. One signal.</h2>
+      <p>Every layer of your stack, watched by one platform that already knows how they connect.</p>
+    </div>
+    <div class="features-grid">
+      <div class="feature-card reveal reveal-delay-1">
+        <svg class="feature-icon" viewBox="0 0 52 52" fill="none">
+          <path d="M10 38L26 22L42 38" stroke="#6FE3FF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M16 38L26 28L36 38" stroke="#2E7B8F" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="26" cy="22" r="4" fill="#6FE3FF"/>
+        </svg>
+        <h3>Ingest</h3>
+        <p>Every metric, log line, and trace lands in one place, correlated by service and deploy — no pipeline to babysit.</p>
+      </div>
+      <div class="feature-card reveal reveal-delay-2">
+        <svg class="feature-icon" viewBox="0 0 52 52" fill="none">
+          <circle cx="13" cy="16" r="4" fill="#6FE3FF"/>
+          <circle cx="39" cy="16" r="4" fill="#6FE3FF"/>
+          <circle cx="26" cy="38" r="4" fill="#6FE3FF"/>
+          <path d="M16 18L23 34M36 18L29 34M17 16H35" stroke="#2E7B8F" stroke-width="1.4"/>
+        </svg>
+        <h3>Correlate</h3>
+        <p>Horizon links a latency spike to the deploy, the query, and the pod that caused it — automatically, in under a second.</p>
+      </div>
+      <div class="feature-card reveal reveal-delay-3">
+        <svg class="feature-icon" viewBox="0 0 52 52" fill="none">
+          <circle cx="26" cy="26" r="5" fill="#FF7A45"/>
+          <circle cx="26" cy="26" r="11" stroke="#FF7A45" stroke-width="1.3" opacity="0.5"/>
+          <circle cx="26" cy="26" r="17" stroke="#FF7A45" stroke-width="1" opacity="0.25"/>
+        </svg>
+        <h3>Alert</h3>
+        <p>Get paged for the failure that matters, not the noise. Alerts carry the whole story: what broke, why, and where to look first.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="how-it-works" style="background:var(--bg-navy); border-top:1px solid var(--line); border-bottom:1px solid var(--line);">
+  <div class="wrap">
+    <div class="section-head center reveal" style="margin-left:auto;margin-right:auto;">
+      <span class="section-eyebrow">How it works</span>
+      <h2>Live in minutes, useful within a day.</h2>
+    </div>
+    <div class="timeline">
+      <div class="timeline-item reveal">
+        <div class="timeline-num">01</div>
+        <div class="timeline-body">
+          <h3>Connect</h3>
+          <p>Point Horizon at your cluster. One agent, no code changes, live data in under five minutes.</p>
+        </div>
+      </div>
+      <div class="timeline-item reveal reveal-delay-1">
+        <div class="timeline-num">02</div>
+        <div class="timeline-body">
+          <h3>Baseline</h3>
+          <p>Horizon watches your system for the first 48 hours, learning what normal actually looks like for each service.</p>
+        </div>
+      </div>
+      <div class="timeline-item reveal reveal-delay-2">
+        <div class="timeline-num">03</div>
+        <div class="timeline-body">
+          <h3>Respond</h3>
+          <p>When something drifts from baseline, Horizon surfaces the story and the responsible team, before customers notice.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="section-head center reveal" style="margin-left:auto;margin-right:auto;">
+      <span class="section-eyebrow">The view</span>
+      <h2>Built for the moment things break.</h2>
+      <p>A live read on every service, every dependency, every anomaly — updated in real time.</p>
+    </div>
+    <div class="dash-shell reveal">
+      <div class="dash-bar">
+        <div class="dash-dot"></div><div class="dash-dot"></div><div class="dash-dot"></div>
+        <span class="dash-bar-title">horizon — production overview</span>
+      </div>
+      <div class="dash-body">
+        <div class="dash-side">
+          <div class="dash-side-item active"><span class="status-dot status-ok"></span>api-gateway</div>
+          <div class="dash-side-item"><span class="status-dot status-ok"></span>checkout-svc</div>
+          <div class="dash-side-item"><span class="status-dot status-warn"></span>payments-svc</div>
+          <div class="dash-side-item"><span class="status-dot status-ok"></span>auth-svc</div>
+          <div class="dash-side-item"><span class="status-dot status-ok"></span>inventory-svc</div>
+          <div class="dash-side-item"><span class="status-dot status-ok"></span>notifications</div>
+        </div>
+        <div class="dash-main">
+          <div class="dash-metrics">
+            <div class="metric-card">
+              <div class="metric-label">p99 latency</div>
+              <div class="metric-value ok" id="metric-latency">0ms</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-label">error rate</div>
+              <div class="metric-value ok" id="metric-error">0.00%</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-label">active incidents</div>
+              <div class="metric-value" id="metric-incidents">0</div>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <div class="chart-label">request latency — last 60 minutes</div>
+            <svg class="line-chart" viewBox="0 0 560 140" width="100%" height="140" preserveAspectRatio="none">
+              <path id="chart-fill" class="fill" fill="#6FE3FF" d=""></path>
+              <path id="chart-line" fill="none" stroke="#6FE3FF" stroke-width="2" d=""></path>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="testimonial">
+  <div class="wrap">
+    <blockquote class="reveal">
+      “Horizon cut our mean time to resolution by more than half. We stopped debugging in the dark.”
+      <cite>Head of Infrastructure, Series C logistics company</cite>
+    </blockquote>
+  </div>
+</section>
+
+<section class="cta-banner">
+  <div class="wrap">
+    <h2 class="reveal">Stop debugging in the dark.</h2>
+    <p class="reveal reveal-delay-1">Free for 14 days. No credit card required.</p>
+    <div class="hero-ctas reveal reveal-delay-2">
+      <a href="#" class="btn btn-primary">Start free trial</a>
+      <a href="#" class="btn btn-ghost">Talk to sales</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <a href="#" class="logo"><span class="logo-dot"></span>Horizon</a>
+        <p>Real-time observability for teams who can't afford to guess.</p>
+      </div>
+      <div class="footer-col">
+        <h4>Product</h4>
+        <a href="#">Platform</a><a href="#">Pricing</a><a href="#">Changelog</a><a href="#">Status</a>
+      </div>
+      <div class="footer-col">
+        <h4>Company</h4>
+        <a href="#">About</a><a href="#">Careers</a><a href="#">Blog</a>
+      </div>
+      <div class="footer-col">
+        <h4>Resources</h4>
+        <a href="#">Docs</a><a href="#">API reference</a><a href="#">Community</a>
+      </div>
+      <div class="footer-col">
+        <h4>Legal</h4>
+        <a href="#">Privacy</a><a href="#">Terms</a><a href="#">Security</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 Horizon Systems, Inc.</span>
+      <span>All systems normal</span>
+    </div>
+  </div>
+  <div class="horizon-line"></div>
+</footer>
+
+<script>
+(function(){
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(reducedMotion) document.body.classList.add('reduced');
+
+  /* ---------- NAV scroll state ---------- */
+  const nav = document.getElementById('nav');
+  function onScrollNav(){
+    if(window.scrollY > 40) nav.classList.add('scrolled');
+    else nav.classList.remove('scrolled');
+  }
+  onScrollNav();
+  window.addEventListener('scroll', onScrollNav, {passive:true});
+
+  /* ---------- Reveal on scroll ---------- */
+  const revealEls = document.querySelectorAll('.reveal');
+  if(reducedMotion){
+    revealEls.forEach(el=>el.classList.add('is-visible'));
+  } else {
+    const io = new IntersectionObserver((entries)=>{
+      entries.forEach(e=>{
+        if(e.isIntersecting){ e.target.classList.add('is-visible'); io.unobserve(e.target); }
+      });
+    }, {threshold:0.15});
+    revealEls.forEach(el=>io.observe(el));
+  }
+
+  /* ---------- Magnetic buttons ---------- */
+  if(!reducedMotion){
+    document.querySelectorAll('.btn').forEach(btn=>{
+      btn.addEventListener('mousemove', e=>{
+        const r = btn.getBoundingClientRect();
+        const x = (e.clientX - r.left - r.width/2) * 0.18;
+        const y = (e.clientY - r.top - r.height/2) * 0.35;
+        btn.style.transform = `translate(${x}px, ${y - 2}px)`;
+      });
+      btn.addEventListener('mouseleave', ()=>{ btn.style.transform=''; });
+    });
+  }
+
+  /* ---------- Hero canvas: scroll-scrubbed horizon grid ---------- */
+  const canvas = document.getElementById('hero-canvas');
+  const ctx = canvas.getContext('2d');
+  const heroSection = document.querySelector('.hero');
+  const heroContent = document.getElementById('hero-content');
+  const scrollCue = document.getElementById('scroll-cue');
+  let W, H, dpr;
+
+  function resize(){
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = canvas.offsetWidth; H = canvas.offsetHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // Fixed set of node positions (in normalized grid space) for consistent connections
+  const NODES = [
+    {gx:-3, gt:0.25}, {gx:-1, gt:0.4}, {gx:1, gt:0.35}, {gx:3, gt:0.5},
+    {gx:-2, gt:0.65}, {gx:0, gt:0.55}, {gx:2, gt:0.7}, {gx:-4, gt:0.6},
+    {gx:4, gt:0.3}, {gx:0.5, gt:0.8}
+  ];
+  const EDGES = [[0,1],[1,5],[5,2],[2,3],[1,4],[5,6],[4,7],[6,9],[3,8],[5,9]];
+
+  function easeInQuad(t){ return t*t; }
+  function easeOutCubic(t){ return 1 - Math.pow(1-t,3); }
+  function clamp(v,a,b){ return Math.max(a, Math.min(b,v)); }
+
+  function gridPoint(gx, t, riseOffset){
+    // gx: lane index roughly -5..5, t: 0 (horizon) .. 1 (near/bottom)
+    const horizonY = H * 0.46;
+    const y = horizonY + (H - horizonY) * easeInQuad(t) + riseOffset;
+    const spreadHorizon = W * 0.045;
+    const spreadBottom = W * 0.62;
+    const spread = spreadHorizon + (spreadBottom - spreadHorizon) * easeInQuad(t);
+    const x = W/2 + gx * spread * 0.14 * (1 + t*2.4);
+    return {x, y};
+  }
+
+  let scrollProgress = 0; // 0..1 across hero pinned scroll
+  function computeProgress(){
+    const rect = heroSection.getBoundingClientRect();
+    const total = heroSection.offsetHeight - window.innerHeight;
+    const scrolled = -rect.top;
+    scrollProgress = clamp(scrolled / total, 0, 1);
+  }
+
+  let t0 = performance.now();
+  function draw(now){
+    const time = (now - t0) / 1000;
+    computeProgress();
+
+    ctx.clearRect(0,0,W,H);
+
+    // phase timings across the 0..1 scroll progress
+    const p1 = clamp(scrollProgress / 0.32, 0, 1);          // grid rises
+    const p2 = clamp((scrollProgress - 0.28) / 0.38, 0, 1);  // nodes + trails
+    const p3 = clamp((scrollProgress - 0.6) / 0.4, 0, 1);    // glow bloom
+
+    const riseEase = easeOutCubic(p1);
+    const riseOffset = (1 - riseEase) * (H * 0.5);
+    const gridAlpha = 0.15 + riseEase * 0.55 + p3 * 0.3;
+
+    // idle drift (subtle, continuous, respects reduced motion)
+    const drift = reducedMotion ? 0 : Math.sin(time * 0.15) * 6;
+
+    ctx.save();
+    ctx.translate(drift, 0);
+
+    // horizontal grid lines (depth lines)
+    const rows = 11;
+    ctx.strokeStyle = `rgba(111,227,255,${gridAlpha * 0.55})`;
+    ctx.lineWidth = 1;
+    for(let i=0;i<rows;i++){
+      const t = i/(rows-1);
+      const yL = gridPoint(-5, t, riseOffset).y;
+      const pL = gridPoint(-5, t, riseOffset).x;
+      const pR = gridPoint(5, t, riseOffset).x;
+      ctx.beginPath();
+      ctx.moveTo(pL, yL);
+      ctx.lineTo(pR, yL);
+      ctx.stroke();
+    }
+    // vertical converging lines
+    for(let gx=-5; gx<=5; gx++){
+      ctx.beginPath();
+      const top = gridPoint(gx, 0, riseOffset);
+      const bot = gridPoint(gx, 1, riseOffset);
+      ctx.moveTo(top.x, top.y);
+      ctx.lineTo(bot.x, bot.y);
+      ctx.strokeStyle = `rgba(111,227,255,${gridAlpha*0.4})`;
+      ctx.stroke();
+    }
+
+    // horizon glow line
+    const hz = gridPoint(0,0,riseOffset);
+    const glowGrad = ctx.createLinearGradient(0, hz.y, W, hz.y);
+    glowGrad.addColorStop(0, 'rgba(111,227,255,0)');
+    glowGrad.addColorStop(0.5, `rgba(111,227,255,${0.5*gridAlpha})`);
+    glowGrad.addColorStop(1, 'rgba(111,227,255,0)');
+    ctx.strokeStyle = glowGrad;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(0, hz.y); ctx.lineTo(W, hz.y); ctx.stroke();
+
+    // nodes + edges (phase 2)
+    const nodePts = NODES.map(n => gridPoint(n.gx, n.gt, riseOffset));
+
+    ctx.lineWidth = 1.2;
+    EDGES.forEach(([a,b], idx)=>{
+      const stagger = clamp(p2 * EDGES.length - idx, 0, 1);
+      if(stagger <= 0) return;
+      const pa = nodePts[a], pb = nodePts[b];
+      const ex = pa.x + (pb.x - pa.x) * stagger;
+      const ey = pa.y + (pb.y - pa.y) * stagger;
+      ctx.strokeStyle = `rgba(111,227,255,${0.3 + p3*0.4})`;
+      ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(ex, ey); ctx.stroke();
+    });
+
+    NODES.forEach((n, idx)=>{
+      const stagger = clamp(p2 * NODES.length - idx * 0.7, 0, 1);
+      if(stagger <= 0) return;
+      const pt = nodePts[idx];
+      const pulse = reducedMotion ? 0 : (Math.sin(time*1.6 + idx) * 0.5 + 0.5);
+      const r = (2 + pulse * 1.6) * stagger;
+      const alpha = stagger * (0.7 + p3*0.3);
+      ctx.beginPath();
+      ctx.fillStyle = `rgba(111,227,255,${alpha})`;
+      ctx.shadowColor = 'rgba(111,227,255,0.9)';
+      ctx.shadowBlur = 10 + p3*10;
+      ctx.arc(pt.x, pt.y, r, 0, Math.PI*2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    });
+
+    ctx.restore();
+
+    // fade + shrink hero text as user scrolls into the scrub
+    const contentFade = clamp(1 - scrollProgress / 0.4, 0, 1);
+    heroContent.style.opacity = contentFade;
+    heroContent.style.transform = `translateY(${(1-contentFade) * -30}px)`;
+    scrollCue.style.opacity = clamp(1 - scrollProgress*6, 0, 1);
+
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+
+  /* ---------- Dashboard mock: animated counters + chart ---------- */
+  const dashSection = document.querySelector('.dash-shell');
+  let dashAnimated = false;
+  function animateCounters(){
+    if(dashAnimated) return;
+    dashAnimated = true;
+    const latencyEl = document.getElementById('metric-latency');
+    const errorEl = document.getElementById('metric-error');
+    const incidentsEl = document.getElementById('metric-incidents');
+    const dur = reducedMotion ? 1 : 1400;
+    const start = performance.now();
+    function step(now){
+      const t = clamp((now-start)/dur, 0, 1);
+      const e = easeOutCubic(t);
+      latencyEl.textContent = Math.round(142*e) + 'ms';
+      errorEl.textContent = (0.02*e).toFixed(2) + '%';
+      incidentsEl.textContent = '0';
+      if(t<1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+
+    // build a simple animated line chart path
+    const pts = [92,88,95,110,102,140,130,118,95,88,80,86,90,84,78,82,88,92,96,90];
+    const w=560,h=140,pad=6;
+    const stepX = (w-pad*2)/(pts.length-1);
+    const max = Math.max(...pts), min = Math.min(...pts)-10;
+    const norm = v => h - pad - ((v-min)/(max-min))*(h-pad*2);
+    let d = `M${pad},${norm(pts[0])}`;
+    pts.forEach((v,i)=>{ if(i>0) d += ` L${pad+i*stepX},${norm(v)}`; });
+    const fillD = d + ` L${pad+(pts.length-1)*stepX},${h} L${pad},${h} Z`;
+    document.getElementById('chart-line').setAttribute('d', d);
+    document.getElementById('chart-fill').setAttribute('d', fillD);
+  }
+  const dashIo = new IntersectionObserver((entries)=>{
+    entries.forEach(e=>{ if(e.isIntersecting) animateCounters(); });
+  }, {threshold:0.3});
+  if(dashSection) dashIo.observe(dashSection);
+
+})();
+</script>
+</body>
+</html>
